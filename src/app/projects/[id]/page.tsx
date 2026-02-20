@@ -20,11 +20,25 @@ const CHANNEL_LABELS: Record<string, string> = {
 
 const CHANNEL_TYPES = ["email", "teams_chat", "teams_channel", "meeting"] as const;
 
+const PROMPT_TEMPLATES: Record<string, string> = {
+  email: `Search through emails to find user feedback about this product or project.
+Look for bug reports, feature requests, complaints, and suggestions.
+Focus on actionable feedback from the past 7 days.`,
+  teams_chat: `Search through Teams chat messages to find user feedback about this product or project.
+Look for bug reports, feature requests, complaints, and suggestions.
+Focus on actionable feedback from the past 7 days.`,
+  teams_channel: `Search through Teams channel messages to find user feedback about this product or project.
+Look for bug reports, feature requests, complaints, and suggestions.
+Focus on actionable feedback from the past 7 days.`,
+  meeting: `Search through meeting transcripts and notes to find user feedback about this product or project.
+Look for bug reports, feature requests, complaints, and suggestions discussed in recent meetings.`,
+};
+
 interface Trigger {
   id: string;
   channelType: string;
-  query: string;
-  keywords: string | null;
+  label: string;
+  prompt: string;
   enabled: boolean;
   createdAt: string;
 }
@@ -63,15 +77,15 @@ interface Project {
 
 interface TriggerFormData {
   channelType: string;
-  query: string;
-  keywords: string;
+  label: string;
+  prompt: string;
   enabled: boolean;
 }
 
 const emptyForm: TriggerFormData = {
   channelType: "email",
-  query: "",
-  keywords: "",
+  label: "",
+  prompt: PROMPT_TEMPLATES["email"],
   enabled: true,
 };
 
@@ -159,8 +173,8 @@ export default function ProjectDetailPage() {
   function openEditForm(trigger: Trigger) {
     setForm({
       channelType: trigger.channelType,
-      query: trigger.query,
-      keywords: trigger.keywords ?? "",
+      label: trigger.label,
+      prompt: trigger.prompt,
       enabled: trigger.enabled,
     });
     setEditingId(trigger.id);
@@ -176,8 +190,12 @@ export default function ProjectDetailPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.query.trim()) {
-      setFormError("Query is required");
+    if (!form.label.trim()) {
+      setFormError("Label is required");
+      return;
+    }
+    if (!form.prompt.trim()) {
+      setFormError("Prompt is required");
       return;
     }
     setSaving(true);
@@ -185,8 +203,8 @@ export default function ProjectDetailPage() {
 
     const payload = {
       channelType: form.channelType,
-      query: form.query,
-      keywords: form.keywords || undefined,
+      label: form.label,
+      prompt: form.prompt,
       enabled: form.enabled,
     };
 
@@ -304,7 +322,14 @@ export default function ProjectDetailPage() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">Channel Type</label>
                 <select
                   value={form.channelType}
-                  onChange={(e) => setForm({ ...form, channelType: e.target.value })}
+                  onChange={(e) => {
+                    const ct = e.target.value;
+                    setForm({
+                      ...form,
+                      channelType: ct,
+                      prompt: editingId ? form.prompt : (PROMPT_TEMPLATES[ct] || form.prompt),
+                    });
+                  }}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   {CHANNEL_TYPES.map((ct) => (
@@ -315,26 +340,36 @@ export default function ProjectDetailPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Query</label>
-                <textarea
-                  value={form.query}
-                  onChange={(e) => setForm({ ...form, query: e.target.value })}
-                  placeholder="e.g. find feedback about our product X in the last week"
-                  rows={2}
+                <label className="block text-sm font-medium text-gray-700 mb-1">Label</label>
+                <input
+                  type="text"
+                  value={form.label}
+                  onChange={(e) => setForm({ ...form, label: e.target.value })}
+                  placeholder="e.g. Support channel feedback, Customer emails"
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
+                <p className="text-xs text-gray-400 mt-1">A short name to identify this scan target</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Keywords <span className="text-gray-400 font-normal">(comma-separated, optional)</span>
+                  WorkIQ Prompt
                 </label>
-                <input
-                  type="text"
-                  value={form.keywords}
-                  onChange={(e) => setForm({ ...form, keywords: e.target.value })}
-                  placeholder="e.g. bug, feedback, feature request"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                <textarea
+                  value={form.prompt}
+                  onChange={(e) => setForm({ ...form, prompt: e.target.value })}
+                  rows={5}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
+                <p className="text-xs text-gray-400 mt-1">
+                  This is the exact prompt sent to the AI agent via WorkIQ. Edit freely — add specific channel names, date ranges, keywords, or any instructions.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, prompt: PROMPT_TEMPLATES[form.channelType] || form.prompt })}
+                  className="text-xs text-blue-600 hover:text-blue-800 mt-1"
+                >
+                  ↺ Reset to template
+                </button>
               </div>
               <div className="flex items-center gap-2">
                 <input
@@ -385,13 +420,13 @@ export default function ProjectDetailPage() {
                       {CHANNEL_ICONS[t.channelType] ?? "❓"}
                     </span>
                     <span className="text-sm font-medium text-gray-900">
+                      {t.label}
+                    </span>
+                    <span className="text-xs text-gray-400">
                       {CHANNEL_LABELS[t.channelType] ?? t.channelType}
                     </span>
                   </div>
-                  <p className="text-sm text-gray-600 break-words">{t.query}</p>
-                  {t.keywords && (
-                    <p className="text-xs text-gray-400 mt-0.5">Keywords: {t.keywords}</p>
-                  )}
+                  <pre className="text-xs text-gray-500 mt-1 whitespace-pre-wrap font-mono bg-gray-50 rounded px-2 py-1 border border-gray-100">{t.prompt}</pre>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button

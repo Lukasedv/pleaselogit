@@ -47,8 +47,7 @@ export async function runScan(options: ScanOptions) {
       const trigger = project.triggers[i];
       const triggerLabel = `${trigger.channelType} scan target ${i + 1}/${project.triggers.length}`;
 
-      await logger.step(`Querying ${triggerLabel}`);
-      await logger.info(`Query: "${trigger.query}"`);
+      await logger.step(`Querying ${triggerLabel}: ${trigger.label}`);
 
       const session = await createAgentSession({
         model: model || DEFAULT_MODEL,
@@ -56,20 +55,7 @@ export async function runScan(options: ScanOptions) {
       });
 
       try {
-        const channelMap: Record<string, string> = {
-          email: "emails",
-          teams_chat: "Teams chat messages",
-          teams_channel: "Teams channel messages",
-          meeting: "meeting transcripts and notes",
-        };
-
-        const channelDesc =
-          channelMap[trigger.channelType] || trigger.channelType;
-        const keywordsClause = trigger.keywords
-          ? ` Focus on messages containing these keywords: ${trigger.keywords}.`
-          : "";
-
-        const prompt = `Search through ${channelDesc} to find user feedback matching this query: "${trigger.query}".${keywordsClause}
+        const prompt = `${trigger.prompt}
 
 Extract all actionable feedback items (bug reports, feature requests, complaints, suggestions, issues).
 For each item, provide: the raw content, a concise summary, the source type ("${trigger.channelType}"), specific source detail (sender, channel name, or meeting title), sentiment, and priority.

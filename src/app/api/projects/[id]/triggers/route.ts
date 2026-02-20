@@ -4,8 +4,8 @@ import { z } from "zod/v4";
 
 const createTriggerSchema = z.object({
   channelType: z.enum(["email", "teams_chat", "teams_channel", "meeting"]),
-  query: z.string().min(1, "Query is required"),
-  keywords: z.string().optional(),
+  label: z.string().min(1, "Label is required"),
+  prompt: z.string().min(1, "Prompt is required"),
   enabled: z.boolean().optional().default(true),
 });
 
