@@ -1,5 +1,7 @@
 import { createAgentSession } from "./copilot";
 import { prisma } from "./prisma";
+import type { ScanLogger } from "./scan-logger";
+import { sendPromptWithProgress } from "./send-with-events";
 
 interface MatchResult {
   feedbackItemId: string;
@@ -12,7 +14,8 @@ interface MatchResult {
 export async function matchFeedbackToIssues(
   scanRunId: string,
   githubRepo: string,
-  model?: string
+  model?: string,
+  logger?: ScanLogger
 ): Promise<MatchResult[]> {
   // Get unmatched feedback items from this scan
   const feedbackItems = await prisma.feedbackItem.findMany({
@@ -20,6 +23,8 @@ export async function matchFeedbackToIssues(
   });
 
   if (feedbackItems.length === 0) return [];
+
+  await logger?.info(`Matching ${feedbackItems.length} feedback item(s) against existing issues`);
 
   const session = await createAgentSession({
     model,
@@ -68,8 +73,9 @@ ${JSON.stringify(feedbackSummaries, null, 2)}
 
 For each feedback item, determine if it matches an existing issue. Return the results as JSON with a "matches" array. Include ALL feedback items in the results, even if they don't match any existing issue (set matched: false for those).`;
 
-    const response = await session.sendAndWait({ prompt });
-    const content = response?.data?.content || "";
+    await logger?.info("Searching for existing issues to match against...");
+    const noopLogger = { info: async () => {}, warn: async () => {}, error: async () => {}, step: async () => {}, log: async () => {} } as unknown as ScanLogger;
+    const content = await sendPromptWithProgress(session, prompt, logger || noopLogger);
 
     const results: MatchResult[] = [];
 
@@ -121,6 +127,7 @@ For each feedback item, determine if it matches an existing issue. Return the re
 
     // Update scan run with match counts
     const matchedCount = results.filter((r) => r.matched).length;
+    await logger?.info(`Matching complete. Found ${matchedCount} match(es)`);
     await prisma.scanRun.update({
       where: { id: scanRunId },
       data: { itemsMatched: matchedCount },

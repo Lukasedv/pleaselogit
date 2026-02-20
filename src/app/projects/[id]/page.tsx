@@ -32,11 +32,21 @@ interface Trigger {
 interface ScanRun {
   id: string;
   status: string;
+  currentStep: string | null;
   startedAt: string | null;
   completedAt: string | null;
   itemsFound: number;
   itemsMatched: number;
   itemsNew: number;
+  error: string | null;
+  createdAt: string;
+}
+
+interface ScanLog {
+  id: string;
+  level: string;
+  message: string;
+  detail: string | null;
   createdAt: string;
 }
 
@@ -77,6 +87,8 @@ export default function ProjectDetailPage() {
   const [saving, setSaving] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
+  const [activeScanLogs, setActiveScanLogs] = useState<ScanLog[]>([]);
+  const [viewingLogsScanId, setViewingLogsScanId] = useState<string | null>(null);
 
   const loadProject = useCallback(async () => {
     try {
@@ -90,17 +102,32 @@ export default function ProjectDetailPage() {
     }
   }, [id]);
 
+  const fetchScanLogs = useCallback(async (scanRunId: string) => {
+    try {
+      const res = await fetch(`/api/projects/${id}/scan/${scanRunId}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setActiveScanLogs(data.logs || []);
+    } catch { /* ignore */ }
+  }, [id]);
+
   useEffect(() => {
     loadProject();
   }, [loadProject]);
 
-  // Auto-poll when any scan is running
+  // Auto-poll when any scan is running (project data + logs)
   useEffect(() => {
-    const hasRunning = project?.scanRuns.some((r) => r.status === "pending" || r.status === "running");
-    if (!hasRunning) return;
-    const interval = setInterval(() => loadProject(), 5000);
-    return () => clearInterval(interval);
-  }, [project?.scanRuns, loadProject]);
+    const runningScan = project?.scanRuns.find((r) => r.status === "running" || r.status === "pending");
+    if (runningScan) {
+      setViewingLogsScanId(runningScan.id);
+      fetchScanLogs(runningScan.id);
+      const interval = setInterval(() => {
+        loadProject();
+        fetchScanLogs(runningScan.id);
+      }, 3000);
+      return () => clearInterval(interval);
+    }
+  }, [project?.scanRuns, loadProject, fetchScanLogs]);
 
   async function handleRunScan() {
     setScanning(true);
@@ -424,6 +451,40 @@ export default function ProjectDetailPage() {
             {scanMessage}
           </div>
         )}
+        {/* Live Scan Progress */}
+        {viewingLogsScanId && (() => {
+          const activeScan = project.scanRuns.find(r => r.id === viewingLogsScanId);
+          if (!activeScan || (activeScan.status !== "running" && activeScan.status !== "pending" && activeScanLogs.length === 0)) return null;
+          
+          return (
+            <div className="mt-4">
+              {activeScan.currentStep && (
+                <div className="flex items-center gap-2 mb-3">
+                  <svg className="animate-spin h-4 w-4 text-indigo-600" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+                  </svg>
+                  <span className="text-sm font-medium text-indigo-700">{activeScan.currentStep}</span>
+                </div>
+              )}
+              <div className="bg-gray-900 rounded-lg p-4 max-h-64 overflow-y-auto font-mono text-xs">
+                {activeScanLogs.map((log) => (
+                  <div key={log.id} className={`py-0.5 ${
+                    log.level === "error" ? "text-red-400" : 
+                    log.level === "warn" ? "text-yellow-400" : "text-gray-300"
+                  }`}>
+                    <span className="text-gray-500">{new Date(log.createdAt).toLocaleTimeString()}</span>{" "}
+                    {log.message}
+                    {log.detail && <span className="text-gray-500 ml-2">{log.detail}</span>}
+                  </div>
+                ))}
+                {activeScanLogs.length === 0 && (
+                  <div className="text-gray-500">Waiting for scan to start...</div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Scan Runs Section */}
@@ -485,6 +546,20 @@ export default function ProjectDetailPage() {
                       >
                         View Feedback
                       </Link>
+                      <button
+                        onClick={() => {
+                          if (viewingLogsScanId === run.id) {
+                            setViewingLogsScanId(null);
+                            setActiveScanLogs([]);
+                          } else {
+                            setViewingLogsScanId(run.id);
+                            fetchScanLogs(run.id);
+                          }
+                        }}
+                        className="text-xs text-gray-500 hover:text-gray-700 font-medium hover:underline ml-2"
+                      >
+                        {viewingLogsScanId === run.id ? "Hide Logs" : "Logs"}
+                      </button>
                     </td>
                   </tr>
                 ))}

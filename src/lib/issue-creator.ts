@@ -1,5 +1,7 @@
 import { createAgentSession } from "./copilot";
 import { prisma } from "./prisma";
+import type { ScanLogger } from "./scan-logger";
+import { sendPromptWithProgress } from "./send-with-events";
 
 interface CreatedIssue {
   feedbackItemId: string;
@@ -11,7 +13,8 @@ interface CreatedIssue {
 export async function createIssuesForUnmatchedFeedback(
   scanRunId: string,
   githubRepo: string,
-  model?: string
+  model?: string,
+  logger?: ScanLogger
 ): Promise<CreatedIssue[]> {
   // Get feedback items that are still "new" (unmatched)
   const unmatchedItems = await prisma.feedbackItem.findMany({
@@ -19,6 +22,8 @@ export async function createIssuesForUnmatchedFeedback(
   });
 
   if (unmatchedItems.length === 0) return [];
+
+  await logger?.info(`Creating issues for ${unmatchedItems.length} unmatched feedback item(s)`);
 
   const session = await createAgentSession({
     model,
@@ -73,8 +78,9 @@ For each item:
 
 Create ALL issues and return the results as JSON with a "createdIssues" array.`;
 
-    const response = await session.sendAndWait({ prompt });
-    const content = response?.data?.content || "";
+    await logger?.info("Sending issue creation request to AI agent...");
+    const noopLogger = { info: async () => {}, warn: async () => {}, error: async () => {}, step: async () => {}, log: async () => {} } as unknown as ScanLogger;
+    const content = await sendPromptWithProgress(session, prompt, logger || noopLogger);
 
     const results: CreatedIssue[] = [];
 
@@ -113,6 +119,7 @@ Create ALL issues and return the results as JSON with a "createdIssues" array.`;
     }
 
     // Update scan run with new issue count
+    await logger?.info(`Created ${results.length} new GitHub issue(s)`);
     await prisma.scanRun.update({
       where: { id: scanRunId },
       data: { itemsNew: results.length },
