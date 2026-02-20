@@ -187,7 +187,7 @@ export default function ProjectDetailPage() {
   }
 
   async function handleDelete(triggerId: string) {
-    if (!confirm("Delete this trigger?")) return;
+    if (!confirm("Delete this scan target?")) return;
     try {
       const res = await fetch(`/api/projects/${id}/triggers/${triggerId}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete trigger");
@@ -254,14 +254,14 @@ export default function ProjectDetailPage() {
       {/* Triggers Section */}
       <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm mb-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-gray-900">Triggers</h2>
+          <h2 className="text-lg font-semibold text-gray-900">Scan Targets</h2>
           <div className="flex items-center gap-3">
             <span className="text-sm text-gray-500">{project.triggers.length} total</span>
             <button
               onClick={openAddForm}
               className="text-sm bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition-colors"
             >
-              + Add Trigger
+              + Add Scan Target
             </button>
           </div>
         </div>
@@ -270,7 +270,7 @@ export default function ProjectDetailPage() {
         {showForm && (
           <form onSubmit={handleSubmit} className="bg-gray-50 rounded-lg border border-gray-200 p-4 mb-4">
             <h3 className="text-sm font-semibold text-gray-900 mb-3">
-              {editingId ? "Edit Trigger" : "New Trigger"}
+              {editingId ? "Edit Scan Target" : "New Scan Target"}
             </h3>
             <div className="grid gap-3">
               <div>
@@ -346,7 +346,7 @@ export default function ProjectDetailPage() {
 
         {project.triggers.length === 0 && !showForm ? (
           <p className="text-sm text-gray-500 py-4 text-center">
-            No triggers configured yet. Click &quot;Add Trigger&quot; to get started.
+            No scan targets configured yet. Click &quot;Add Scan Target&quot; to get started.
           </p>
         ) : (
           <div className="divide-y divide-gray-100">

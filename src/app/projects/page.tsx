@@ -113,7 +113,7 @@ export default function ProjectsPage() {
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Delete project "${name}"? This will also delete all triggers, scan runs, and feedback.`)) return;
+    if (!confirm(`Delete project "${name}"? This will also delete all scan targets, scan runs, and feedback.`)) return;
 
     try {
       const res = await fetch(`/api/projects/${id}`, { method: "DELETE" });
@@ -247,7 +247,7 @@ export default function ProjectsPage() {
                     <span className="font-mono bg-gray-100 px-2 py-0.5 rounded">
                       {p.githubRepo}
                     </span>
-                    <span>{p.triggerCount} trigger{p.triggerCount !== 1 ? "s" : ""}</span>
+                    <span>{p.triggerCount} scan target{p.triggerCount !== 1 ? "s" : ""}</span>
                     {p.lastScanRun && (
                       <span>
                         Last scan: {new Date(p.lastScanRun.createdAt).toLocaleDateString()}{" "}
