@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Project {
+  id          String         @id @default(cuid())
+  name        String
+  description String?
+  githubRepo  String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  triggers    Trigger[]
+  scanRuns    ScanRun[]
+  feedbackItems FeedbackItem[]
+}
+
+model Trigger {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  channelType String
+  query       String
+  keywords    String?
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ScanRun {
+  id            String         @id @default(cuid())
+  projectId     String
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  status        String         @default("pending")
+  startedAt     DateTime?
+  completedAt   DateTime?
+  itemsFound    Int            @default(0)
+  itemsNew      Int            @default(0)
+  itemsMatched  Int            @default(0)
+  error         String?
+  feedbackItems FeedbackItem[]
+  createdAt     DateTime       @default(now())
+}
+
+model FeedbackItem {
+  id                String    @id @default(cuid())
+  projectId         String
+  project           Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scanRunId         String?
+  scanRun           ScanRun?  @relation(fields: [scanRunId], references: [id])
+  source            String
+  sourceDetail      String?
+  content           String
+  summary           String?
+  sentiment         String?
+  priority          String?
+  status            String    @default("new")
+  githubIssueNumber Int?
+  githubIssueUrl    String?
+  isNewIssue        Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model Settings {
+  id           String  @id @default("default")
+  defaultModel String  @default("claude-sonnet-4.6")
+  githubToken  String?
+}
